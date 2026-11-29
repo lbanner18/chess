@@ -15,6 +15,8 @@ public class ChessGame {
     private TeamColor teamTurn;
     private ChessBoard board;
 
+    private boolean isGameOver = false;
+
     private boolean whiteKingMoved = false;
     private boolean whiteKingsideRookMoved = false;
     private boolean whiteQueensideRookMoved = false;
@@ -374,5 +376,13 @@ public class ChessGame {
         blackKingMoved = false;
         blackKingsideRookMoved = false;
         blackQueensideRookMoved = false;
+    }
+
+    public boolean isGameOver() {
+        return isGameOver;
+    }
+
+    public void setGameOver(boolean gameOver) {
+        isGameOver = gameOver;
     }
 }
