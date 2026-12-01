@@ -21,6 +21,7 @@ import dataaccess.AuthDAO;
 import dataaccess.GameDAO;
 import dataaccess.UserDAO;
 import service.ClearService;
+import server.websocket.WebSocketHandler;
 
 public class Server {
     private final Javalin javalin;
@@ -48,6 +49,13 @@ public class Server {
         setupUserRoutes(userService);
         setupGameRoutes(gameService);
         setupClearRoutes(clearService);
+
+        WebSocketHandler webSocketHandler = new WebSocketHandler(authDAO, gameDAO);
+        javalin.ws("/ws", ws -> {
+            ws.onConnect(webSocketHandler::handleConnect);
+            ws.onMessage(webSocketHandler::handleMessage);
+            ws.onClose(webSocketHandler::handleClose);
+        });
     }
 
     private void errorHandler(Exception e, Context ctx) {
