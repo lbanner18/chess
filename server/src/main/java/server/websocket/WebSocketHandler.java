@@ -84,9 +84,58 @@ public class WebSocketHandler {
     }
 
     private void leave(Session session, UserGameCommand command) throws IOException, DataAccessException {
+        AuthData auth = authDAO.getAuth(command.getAuthToken());
+        if (auth == null) {
+            sendError(session, "Error: unauthorized");
+            return;
+        }
+
+        GameData game = gameDAO.getGame(command.getGameID());
+        if (game == null) {
+            sendError(session, "Error: invalid game ID");
+            return;
+        }
+
+        String username = auth.username();
+        if (username.equals(game.whiteUsername())) {
+            gameDAO.updateGame(new GameData(game.gameID(), null, game.blackUsername(), game.gameName(), game.game()));
+        } else if (username.equals(game.blackUsername())) {
+            gameDAO.updateGame(new GameData(game.gameID(), game.whiteUsername(), null, game.gameName(), game.game()));
+        }
+
+        connections.remove(command.getGameID(), session);
+        connections.broadcast(command.getGameID(), session, new NotificationMessage(username + " left the game"));
     }
 
     private void resign(Session session, UserGameCommand command) throws IOException, DataAccessException {
+        AuthData auth = authDAO.getAuth(command.getAuthToken());
+        if (auth == null) {
+            sendError(session, "Error: unauthorized");
+            return;
+        }
+
+        GameData game = gameDAO.getGame(command.getGameID());
+        if (game == null) {
+            sendError(session, "Error: invalid game ID");
+            return;
+        }
+
+        String username = auth.username();
+        boolean isPlayer = username.equals(game.whiteUsername()) || username.equals(game.blackUsername());
+        if (!isPlayer) {
+            sendError(session, "Error: observers cannot resign");
+            return;
+        }
+
+        if (game.game().isGameOver()) {
+            sendError(session, "Error: game is already over");
+            return;
+        }
+
+        game.game().setGameOver(true);
+        gameDAO.updateGame(game);
+
+        connections.broadcast(command.getGameID(), null, new NotificationMessage(username + " resigned the game"));
     }
 
     private void sendError(Session session, String errorMessage) {
