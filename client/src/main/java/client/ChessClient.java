@@ -1,22 +1,36 @@
 package client;
 
 import java.util.Arrays;
+import chess.ChessGame;
+import client.websocket.ServerMessageObserver;
+import client.websocket.WebSocketFacade;
 import model.RegisterRequest;
 import model.LoginRequest;
 import model.CreateGameRequest;
 import model.JoinGameRequest;
 import model.GameData;
-import chess.ChessBoard;
 import ui.BoardPrinter;
+import websocket.messages.ErrorMessage;
+import websocket.messages.LoadGameMessage;
+import websocket.messages.NotificationMessage;
+import websocket.messages.ServerMessage;
 
-public class ChessClient {
+public class ChessClient implements ServerMessageObserver {
     private final ServerFacade server;
+    private final String serverUrl;
     private String authToken = null;
     private GameData[] savedGames = new GameData[0];
+
+    private WebSocketFacade ws = null;
+    private Integer currentGameID = null;
+    private ChessGame currentGame = null;
+    private boolean isWhitePerspective = true;
+    private boolean isObserver = false;
 
     //The facade connects the server to the brain. The facade starts up here
     public ChessClient(int serverPort) {
         server = new ServerFacade(serverPort);
+        serverUrl = "http://localhost:" + serverPort;
     }
 
     public boolean isLoggedIn() {
@@ -35,7 +49,7 @@ public class ChessClient {
             } else {
                 return evalPostLogin(cmd, params);
             }
-        } catch (ResponseException exception) {
+        } catch (Exception exception) {
             return exception.getMessage();
         }
     }
@@ -51,7 +65,7 @@ public class ChessClient {
     }
 
     //Same as above but for Post-Login state
-    private String evalPostLogin(String cmd, String[] params) throws ResponseException {
+    private String evalPostLogin(String cmd, String[] params) throws Exception {
         return switch (cmd) {
             case "create" -> createGame(params);
             case "list" -> listGames();
@@ -144,7 +158,7 @@ public class ChessClient {
     }
 
     //Connects a user to a game and outputs board. Takes color argument for JoinGameRequest() arguments
-    private String joinGame(String[] params) throws ResponseException {
+    private String joinGame(String[] params) throws Exception {
         if (params.length == 2) {
             try {
                 int index = Integer.parseInt(params[0]) - 1;
@@ -158,11 +172,12 @@ public class ChessClient {
                 var request = new JoinGameRequest(color, gameID);
                 server.joinGame(request, authToken);
 
-                //Creates new chessboard in database, resets, and prints
-                ChessBoard board = new ChessBoard();
-                board.resetBoard();
+                currentGameID = gameID;
+                isWhitePerspective = !color.equals("BLACK");
+                isObserver = false;
 
-                BoardPrinter.printBoard(board, color.equals("WHITE"));
+                ws = new WebSocketFacade(serverUrl, this);
+                ws.connect(authToken, gameID);
 
                 return String.format("Successfully joined game %d as %s.", (index + 1), color);
             } catch (NumberFormatException ex) {
@@ -173,7 +188,7 @@ public class ChessClient {
     }
 
     //Games are listed and the board of a saved game is output so the user can observe but not modify the board.
-    private String observeGame(String[] params) throws ResponseException {
+    private String observeGame(String[] params) throws Exception {
         if (params.length == 1) {
             try {
                 int index = Integer.parseInt(params[0]) - 1;
@@ -181,11 +196,14 @@ public class ChessClient {
                     return "Invalid game ID. Run 'list' to see available games.";
                 }
 
-                GameData game = savedGames[index];
+                int gameID = savedGames[index].gameID();
 
-                ChessBoard board = game.game().getBoard();
+                currentGameID = gameID;
+                isWhitePerspective = true;
+                isObserver = true;
 
-                BoardPrinter.printBoard(board, true);
+                ws = new WebSocketFacade(serverUrl, this);
+                ws.connect(authToken, gameID);
 
                 return String.format("Now observing game %d. ", (index + 1));
             } catch (NumberFormatException e) {
@@ -215,5 +233,26 @@ public class ChessClient {
                - quit - Exit CL Chess
                - help - List available commands
                """;
+    }
+
+    @Override
+    public void notify(ServerMessage message) {
+        System.out.println();
+        switch (message.getServerMessageType()) {
+            case LOAD_GAME -> {
+                LoadGameMessage loadMsg = (LoadGameMessage) message;
+                currentGame = loadMsg.getGame();
+                BoardPrinter.printBoard(currentGame.getBoard(), isWhitePerspective);
+            }
+            case NOTIFICATION -> {
+                NotificationMessage notif = (NotificationMessage) message;
+                System.out.println(notif.getMessage());
+            }
+            case ERROR -> {
+                ErrorMessage error = (ErrorMessage) message;
+                System.out.println(error.getErrorMessage());
+            }
+        }
+        System.out.print("[IN_GAME] >>> ");
     }
 }
