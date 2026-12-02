@@ -12,7 +12,6 @@
     <orderEntry type="library" name="mindrot.jbcrypt" level="project" />
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module" module-name="shared" />
-    <orderEntry type="library" name="org.glassfish.tyrus.bundles:tyrus-standalone-client:2.1.4" level="project" />
     <orderEntry type="library" name="junit.jupiter" level="project" />
     <orderEntry type="library" name="google.code.gson" level="project" />
     <orderEntry type="library" name="io.javalin" level="project" />
