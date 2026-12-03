@@ -26,6 +26,7 @@ public class ChessClient implements ServerMessageObserver {
     private ChessGame currentGame = null;
     private boolean isWhitePerspective = true;
     private boolean isObserver = false;
+    private boolean confirmingResign = false;
 
     //The facade connects the server to the brain. The facade starts up here
     public ChessClient(int serverPort) {
@@ -242,8 +243,19 @@ public class ChessClient implements ServerMessageObserver {
     }
 
     private String evalInGame(String cmd, String[] params) throws Exception {
+        if (confirmingResign) {
+            confirmingResign = false;
+            if (cmd.equals("yes") || cmd.equals("y")) {
+                ws.resign(authToken, currentGameID);
+                return "";
+            }
+            return "Resign cancelled.";
+        }
+
         return switch (cmd) {
             case "redraw" -> redraw();
+            case "leave" -> leaveGame();
+            case "resign" -> resignGame();
             default -> helpInGame();
         };
     }
@@ -254,6 +266,27 @@ public class ChessClient implements ServerMessageObserver {
         }
         BoardPrinter.printBoard(currentGame.getBoard(), isWhitePerspective);
         return "";
+    }
+
+    private String leaveGame() throws Exception {
+        if (ws != null && currentGameID != null) {
+            ws.leave(authToken, currentGameID);
+        }
+        ws = null;
+        currentGameID = null;
+        currentGame = null;
+        isObserver = false;
+        isWhitePerspective = true;
+        confirmingResign = false;
+        return "Left the game.";
+    }
+
+    private String resignGame() {
+        if (isObserver) {
+            return "Cannot Resign (Observer)";
+        }
+        confirmingResign = true;
+        return "Are you sure you want to resign? (yes/no)";
     }
 
     private String helpInGame() {
