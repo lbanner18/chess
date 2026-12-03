@@ -1,6 +1,9 @@
 package client;
 
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.Set;
 import chess.ChessGame;
 import chess.ChessMove;
 import chess.ChessPiece;
@@ -173,7 +176,7 @@ public class ChessClient implements ServerMessageObserver {
             try {
                 int index = Integer.parseInt(params[0]) - 1;
                 if (index < 0 || index >= savedGames.length) {
-                    return "Invalid game ID. Run 'list' to see available games.";
+                    return "Error: Invalid game ID. Run 'list' to see/refresh available games.";
                 }
 
                 int gameID = savedGames[index].gameID();
@@ -203,7 +206,7 @@ public class ChessClient implements ServerMessageObserver {
             try {
                 int index = Integer.parseInt(params[0]) - 1;
                 if (index < 0 || index >= savedGames.length) {
-                    return "Invalid game ID. Run 'list' to see available games.";
+                    return "Error: Invalid game ID. Run 'list' to see/refresh available games.";
                 }
 
                 int gameID = savedGames[index].gameID();
@@ -258,6 +261,7 @@ public class ChessClient implements ServerMessageObserver {
         return switch (cmd) {
             case "redraw" -> redraw();
             case "move" -> makeMove(params);
+            case "highlight" -> highlightMoves(params);
             case "leave" -> leaveGame();
             case "resign" -> resignGame();
             default -> helpInGame();
@@ -320,6 +324,35 @@ public class ChessClient implements ServerMessageObserver {
         return "";
     }
 
+    private String highlightMoves(String[] params) {
+        if (currentGame == null) {
+            return "No board selected yet.";
+        }
+        if (params.length != 1) {
+            return "Expected syntax: highlight <square>";
+        }
+
+        ChessPosition pos = parsePosition(params[0]);
+        if (pos == null) {
+            return "Error: Invalid square. Use columns a-h and rows 1-8";
+        }
+
+        if (currentGame.getBoard().getPiece(pos) == null) {
+            return "Error: There is no piece at " + params[0] + ".";
+        }
+
+        Collection<ChessMove> validMoves = currentGame.validMoves(pos);
+        Set<ChessPosition> destinations = new HashSet<>();
+        if (validMoves != null) {
+            for (ChessMove move : validMoves) {
+                destinations.add(move.getEndPosition());
+            }
+        }
+
+        BoardPrinter.printBoard(currentGame.getBoard(), isWhitePerspective, pos, destinations);
+        return "";
+    }
+
     private ChessPosition parsePosition(String coord) {
         if (coord == null || coord.length() != 2) {
             return null;
@@ -346,8 +379,8 @@ public class ChessClient implements ServerMessageObserver {
         return """
                 Available Commands:
                 - redraw - Redraw the chess board
-                - move <start> <end> [promotion] - Make a move (e.g. move e2 e4)
-                - highlight <square> - Highlight legal moves for a piece (e.g. highlight e2)
+                - move <start> <end> [promotion]
+                - highlight <square> - Highlight legal moves for a piece at that square
                 - leave - Leave the current game
                 - resign - Forfeit the current game
                 - help - List available commands

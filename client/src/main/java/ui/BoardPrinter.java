@@ -7,6 +7,7 @@ import chess.ChessPosition;
 
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
+import java.util.Set;
 
 import static ui.EscapeSequences.*;
 
@@ -21,6 +22,11 @@ public class BoardPrinter {
     //whitePlayer is a bool that determines perspective (is it of White?)
     //Clear and print board
     public static void printBoard(ChessBoard board, boolean whitePlayer) {
+        printBoard(board, whitePlayer, null, Set.of());
+    }
+
+    public static void printBoard(ChessBoard board, boolean whitePlayer,
+                                  ChessPosition selectedPos, Set<ChessPosition> highlightedSquares) {
         //Helps the board play nice with the terminal
         PrintStream out = new PrintStream(System.out, true, StandardCharsets.UTF_8);
 
@@ -28,7 +34,7 @@ public class BoardPrinter {
         out.println();
 
         drawHeaders(out, whitePlayer);
-        drawChessBoard(out, board, whitePlayer);
+        drawChessBoard(out, board, whitePlayer, selectedPos, highlightedSquares);
         drawHeaders(out, whitePlayer);
 
         out.print(RESET_BG_COLOR);
@@ -54,7 +60,8 @@ public class BoardPrinter {
     }
 
     //Grabs the board state from ChessBoard and draws it utilizing its methods
-    private static void drawChessBoard(PrintStream out, ChessBoard board, boolean whitePlayer) {
+    private static void drawChessBoard(PrintStream out, ChessBoard board, boolean whitePlayer,
+                                       ChessPosition selectedPos, Set<ChessPosition> highlightedSquares) {
         for (int i = 0; i < BOARD_SIZE; i++) {
             //Prints the rows
             int row = whitePlayer ? 8 - i : i + 1;
@@ -66,10 +73,18 @@ public class BoardPrinter {
             for (int j = 0; j < BOARD_SIZE; j++) {
                 //prints the squares. isLightSquare determines which squares are which color
                 int col = whitePlayer ? j + 1 : 8 - j;
+                ChessPosition pos = new ChessPosition(row, col);
                 boolean isLightSquare = (row + col) % 2 != 0;
-                out.print(isLightSquare ? SET_BG_COLOR_WHITE : SET_BG_COLOR_BLACK);
 
-                ChessPiece piece = board.getPiece(new ChessPosition(row, col));
+                if (pos.equals(selectedPos)) {
+                    out.print(SET_BG_COLOR_YELLOW);
+                } else if (highlightedSquares != null && highlightedSquares.contains(pos)) {
+                    out.print(isLightSquare ? SET_BG_COLOR_GREEN : SET_BG_COLOR_DARK_GREEN);
+                } else {
+                    out.print(isLightSquare ? SET_BG_COLOR_WHITE : SET_BG_COLOR_BLACK);
+                }
+
+                ChessPiece piece = board.getPiece(pos);
                 //Calls helper function
                 printPiece(out, piece);
             }
