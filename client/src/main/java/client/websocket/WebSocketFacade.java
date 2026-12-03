@@ -60,7 +60,6 @@ public class WebSocketFacade extends Endpoint {
 
     public void leave(String authToken, int gameID) throws IOException {
         sendCommand(new UserGameCommand(UserGameCommand.CommandType.LEAVE, authToken, gameID));
-        close();
     }
 
     public void resign(String authToken, int gameID) throws IOException {

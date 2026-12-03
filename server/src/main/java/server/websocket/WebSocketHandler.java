@@ -214,6 +214,10 @@ public class WebSocketHandler {
 
         connections.remove(command.getGameID(), session);
         connections.broadcast(command.getGameID(), session, new NotificationMessage(username + " left the game"));
+
+        if (session.isOpen()) {
+            session.close();
+        }
     }
 
     private void resign(Session session, UserGameCommand command) throws IOException, DataAccessException {
