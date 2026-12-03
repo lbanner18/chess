@@ -2,6 +2,9 @@ package client;
 
 import java.util.Arrays;
 import chess.ChessGame;
+import chess.ChessMove;
+import chess.ChessPiece;
+import chess.ChessPosition;
 import client.websocket.ServerMessageObserver;
 import client.websocket.WebSocketFacade;
 import model.RegisterRequest;
@@ -254,6 +257,7 @@ public class ChessClient implements ServerMessageObserver {
 
         return switch (cmd) {
             case "redraw" -> redraw();
+            case "move" -> makeMove(params);
             case "leave" -> leaveGame();
             case "resign" -> resignGame();
             default -> helpInGame();
@@ -283,10 +287,59 @@ public class ChessClient implements ServerMessageObserver {
 
     private String resignGame() {
         if (isObserver) {
-            return "Cannot Resign (Observer)";
+            return "Error: Cannot Resign (Observer)";
         }
         confirmingResign = true;
         return "Are you sure you want to resign? (yes/no)";
+    }
+
+    private String makeMove(String[] params) throws Exception {
+        if (isObserver) {
+            return "Error: Observers cannot make moves.";
+        }
+        if (params.length < 2 || params.length > 3) {
+            return "Expected syntax: move <start> <end> [promotion]";
+        }
+
+        ChessPosition start = parsePosition(params[0]);
+        ChessPosition end = parsePosition(params[1]);
+        if (start == null || end == null) {
+            return "Error: Invalid square";
+        }
+
+        ChessPiece.PieceType promotion = null;
+        if (params.length == 3) {
+            promotion = parsePromotion(params[2]);
+            if (promotion == null) {
+                return "Invalid promotion piece. Use queen/q, rook/r, bishop/b, or knight/k.";
+            }
+        }
+
+        ChessMove move = new ChessMove(start, end, promotion);
+        ws.makeMove(authToken, currentGameID, move);
+        return "";
+    }
+
+    private ChessPosition parsePosition(String coord) {
+        if (coord == null || coord.length() != 2) {
+            return null;
+        }
+        int col = coord.charAt(0) - 'a' + 1;
+        int row = coord.charAt(1) - '0';
+        if (col < 1 || col > 8 || row < 1 || row > 8) {
+            return null;
+        }
+        return new ChessPosition(row, col);
+    }
+
+    private ChessPiece.PieceType parsePromotion(String piece) {
+        return switch (piece.toLowerCase()) {
+            case "queen", "q" -> ChessPiece.PieceType.QUEEN;
+            case "rook", "r" -> ChessPiece.PieceType.ROOK;
+            case "bishop", "b" -> ChessPiece.PieceType.BISHOP;
+            case "knight", "n" -> ChessPiece.PieceType.KNIGHT;
+            default -> null;
+        };
     }
 
     private String helpInGame() {
