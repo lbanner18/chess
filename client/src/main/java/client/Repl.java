@@ -34,14 +34,15 @@ public class Repl {
         System.out.println();
     }
 
-    //An opening message for the program to show whether user's logged in or out
+    //An opening message for the program to show whether user's logged in, out, or in game
     private void printLogin() {
-        State state = client.isLoggedIn() ? State.LOGGED_IN : State.LOGGED_OUT;
+        State state = client.isInGame() ? State.IN_GAME : (client.isLoggedIn() ? State.LOGGED_IN : State.LOGGED_OUT);
         System.out.print("\n" + SET_TEXT_COLOR_WHITE + "[" + state + "] >>> " + SET_TEXT_COLOR_GREEN);
     }
 
     private enum State {
         LOGGED_IN,
-        LOGGED_OUT
+        LOGGED_OUT,
+        IN_GAME
     }
 }

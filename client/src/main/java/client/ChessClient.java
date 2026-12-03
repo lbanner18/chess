@@ -37,6 +37,10 @@ public class ChessClient implements ServerMessageObserver {
         return authToken != null;
     }
 
+    public boolean isInGame() {
+        return currentGameID != null;
+    }
+
     //Gets the string and separates it into its distinct parts. # of parameters are stored for future command checks
     public String eval(String input) {
         try {
@@ -46,6 +50,8 @@ public class ChessClient implements ServerMessageObserver {
 
             if (!isLoggedIn()) {
                 return evalPreLogin(cmd, params);
+            } else if (isInGame()) {
+                return evalInGame(cmd, params);
             } else {
                 return evalPostLogin(cmd, params);
             }
@@ -233,6 +239,33 @@ public class ChessClient implements ServerMessageObserver {
                - quit - Exit CL Chess
                - help - List available commands
                """;
+    }
+
+    private String evalInGame(String cmd, String[] params) throws Exception {
+        return switch (cmd) {
+            case "redraw" -> redraw();
+            default -> helpInGame();
+        };
+    }
+
+    private String redraw() {
+        if (currentGame == null) {
+            return "No board loaded yet.";
+        }
+        BoardPrinter.printBoard(currentGame.getBoard(), isWhitePerspective);
+        return "";
+    }
+
+    private String helpInGame() {
+        return """
+                Available Commands:
+                - redraw - Redraw the chess board
+                - move <start> <end> [promotion] - Make a move (e.g. move e2 e4)
+                - highlight <square> - Highlight legal moves for a piece (e.g. highlight e2)
+                - leave - Leave the current game
+                - resign - Forfeit the current game
+                - help - List available commands
+                """;
     }
 
     @Override
